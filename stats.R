@@ -61,6 +61,8 @@ show_statistics <- function(records) {
               bottom$FinalAverage, bottom$FullName, bottom$Program))
   cat(sprintf("  Passing rate: %.2f%% (%d of %d students)\n",
               overall$PassingRate, overall$Passed, overall$Students))
+  best <- compute_program_stats(records)[1, ]
+  cat(sprintf("  Best program by mean: %s (%.2f)\n", best$Program, best$Mean))
   if (nrow(records) < 2) {
     cat("  Note: standard deviation needs at least 2 records (shown as NA).\n")
   }
