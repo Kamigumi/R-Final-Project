@@ -215,7 +215,8 @@ search_filter_records <- function() {
   }
   cat("  1. Filter by Program\n")
   cat("  2. Filter by Remarks (Passed / Failed)\n")
-  choice <- ask("Choose 1 or 2: ")
+  cat("  3. Filter by Year Level\n")
+  choice <- ask("Choose 1 to 3: ")
 
   if (choice == "1") {
     programs <- sort(unique(student_records$Program))
@@ -232,6 +233,10 @@ search_filter_records <- function() {
     }
     results <- student_records %>% filter(Remarks == wanted)
     cat(sprintf("\n  Students who %s:\n", tolower(wanted)))
+  } else if (choice == "3") {
+    wanted  <- ask_number("Year level to show (1-4): ", 1, 4, whole_number = TRUE)
+    results <- student_records %>% filter(YearLevel == wanted)
+    cat(sprintf("\n  Students in year %d:\n", wanted))
   } else {
     cat("  ! Invalid choice.\n")
     return(invisible())
