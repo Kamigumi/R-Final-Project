@@ -61,6 +61,8 @@ show_statistics <- function(records) {
               bottom$FinalAverage, bottom$FullName, bottom$Program))
   cat(sprintf("  Passing rate: %.2f%% (%d of %d students)\n",
               overall$PassingRate, overall$Passed, overall$Students))
+  cat(sprintf("  Gap between highest and lowest: %.2f points\n",
+              overall$Highest - overall$Lowest))
   if (nrow(records) < 2) {
     cat("  Note: standard deviation needs at least 2 records (shown as NA).\n")
   }
