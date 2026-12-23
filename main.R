@@ -215,7 +215,8 @@ search_filter_records <- function() {
   }
   cat("  1. Filter by Program\n")
   cat("  2. Filter by Remarks (Passed / Failed)\n")
-  choice <- ask("Choose 1 or 2: ")
+  cat("  3. Search by Name\n")
+  choice <- ask("Choose 1 to 3: ")
 
   if (choice == "1") {
     programs <- sort(unique(student_records$Program))
@@ -232,6 +233,11 @@ search_filter_records <- function() {
     }
     results <- student_records %>% filter(Remarks == wanted)
     cat(sprintf("\n  Students who %s:\n", tolower(wanted)))
+  } else if (choice == "3") {
+    wanted  <- ask_text("Name to find: ")
+    results <- student_records %>%
+      filter(grepl(tolower(wanted), tolower(FullName), fixed = TRUE))
+    cat(sprintf("\n  Students matching \"%s\":\n", wanted))
   } else {
     cat("  ! Invalid choice.\n")
     return(invisible())
