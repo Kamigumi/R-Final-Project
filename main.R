@@ -401,7 +401,7 @@ load_records_csv <- function() {
 # -----------------------------------------------------------------------------
 show_menu <- function() {
   cat("\n=========================================================\n")
-  cat("   STUDENT PERFORMANCE & ACADEMIC ANALYTICS SYSTEM v2.0\n")
+  cat("   STUDENT ANALYTICS SYSTEM v2.0 (R Final Project)\n")
   cat("=========================================================\n")
   cat(sprintf("   Records in memory: %d%s\n", nrow(student_records),
               if (unsaved_changes) "  (unsaved changes)" else ""))
