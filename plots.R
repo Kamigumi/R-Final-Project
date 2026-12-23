@@ -101,7 +101,8 @@ describe_trend <- function(records) {
     cat("  No trend to describe: attendance or final average is the same for every student.\n")
     return(invisible())
   }
-  strength <- if (abs(r) >= 0.7) "strong" else if (abs(r) >= 0.4) "moderate" else "weak"
+  strength <- if (abs(r) >= 0.7) "strong" else if (abs(r) >= 0.4) "moderate" else
+    if (abs(r) >= 0.2) "weak" else "very weak"
   direction <- if (r >= 0) "positive" else "negative"
   cat(sprintf("  Correlation r = %.2f (%s %s relationship).\n", r, strength, direction))
   cat(sprintf("  Each extra 10%% of attendance goes with about %.2f points %s FinalAverage.\n",
