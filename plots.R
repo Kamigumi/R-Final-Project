@@ -95,7 +95,8 @@ plot_attendance_vs_average <- function(records) {
 
 # Describe how strong a correlation is
 trend_strength <- function(r) {
-  if (abs(r) >= 0.7) "strong" else if (abs(r) >= 0.4) "moderate" else "weak"
+  if (abs(r) >= 0.7) "strong" else if (abs(r) >= 0.4) "moderate" else
+    if (abs(r) >= 0.2) "weak" else "very weak"
 }
 
 # Plain-language reading of the trend, for the console (and the video)
