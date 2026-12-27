@@ -22,9 +22,40 @@ MIDTERM_WEIGHT   <- 0.40
 FINAL_WEIGHT     <- 0.60
 DATA_FILE        <- "student_records.csv"
 
+# -----------------------------------------------------------------------------
+#  Data model: an empty data.frame with the 10 required columns
+# -----------------------------------------------------------------------------
+create_empty_records <- function() {
+  data.frame(
+    StudentId      = integer(),     # 1  auto-increment from 2026001
+    FullName       = character(),   # 2  non-empty
+    Program        = character(),   # 3  e.g. BSIT, BSCS, BSIS
+    YearLevel      = integer(),     # 4  1 to 4
+    MidtermGrade   = numeric(),     # 5  0.00 to 100.00
+    FinalExamGrade = numeric(),     # 6  0.00 to 100.00
+    AttendanceRate = numeric(),     # 7  0.0 to 100.0
+    FinalAverage   = numeric(),     # 8  computed (40% midterm + 60% final)
+    Remarks        = character(),   # 9  computed ("Passed" / "Failed")
+    DateRecorded   = as.Date(character()),  # 10 Sys.Date()
+    stringsAsFactors = FALSE
+  )
+}
+
 # Global state of the app (starts with 0 records, as required)
-student_records <- data.frame()
+student_records <- create_empty_records()
+next_student_id <- FIRST_STUDENT_ID
 unsaved_changes <- FALSE
+
+# -----------------------------------------------------------------------------
+#  Computed columns
+# -----------------------------------------------------------------------------
+compute_final_average <- function(midterm, final_exam) {
+  round(midterm * MIDTERM_WEIGHT + final_exam * FINAL_WEIGHT, 2)
+}
+
+compute_remarks <- function(final_average) {
+  ifelse(final_average >= PASSING_GRADE, "Passed", "Failed")
+}
 
 # -----------------------------------------------------------------------------
 #  Input helpers (with validation)
@@ -122,6 +153,50 @@ ask_existing_id <- function() {
 }
 
 # -----------------------------------------------------------------------------
+#  1. CREATE - Add Record
+# -----------------------------------------------------------------------------
+add_record <- function() {
+  cat("\n--- Add Student Record ---\n")
+  full_name  <- ask_text("Full name: ")
+  program    <- toupper(ask_text("Program (e.g. BSIT, BSCS, BSIS): "))
+  year_level <- ask_number("Year level (1-4): ", 1, 4, whole_number = TRUE)
+  midterm    <- ask_number("Midterm grade (0-100): ", 0, 100)
+  final_exam <- ask_number("Final exam grade (0-100): ", 0, 100)
+  attendance <- ask_number("Attendance rate % (0-100): ", 0, 100)
+
+  final_average <- compute_final_average(midterm, final_exam)
+
+  new_record <- data.frame(
+    StudentId      = next_student_id,
+    FullName       = full_name,
+    Program        = program,
+    YearLevel      = year_level,
+    MidtermGrade   = midterm,
+    FinalExamGrade = final_exam,
+    AttendanceRate = attendance,
+    FinalAverage   = final_average,
+    Remarks        = compute_remarks(final_average),
+    DateRecorded   = Sys.Date(),
+    stringsAsFactors = FALSE
+  )
+
+  student_records <<- rbind(student_records, new_record)
+  next_student_id <<- next_student_id + 1L
+  unsaved_changes <<- TRUE
+
+  cat("\n  Record added:\n")
+  print_records(new_record)
+}
+
+# -----------------------------------------------------------------------------
+#  2. READ - View All Records
+# -----------------------------------------------------------------------------
+view_all_records <- function() {
+  cat("\n--- All Student Records ---\n")
+  print_records(student_records)
+}
+
+# -----------------------------------------------------------------------------
 #  Main menu
 # -----------------------------------------------------------------------------
 show_menu <- function() {
@@ -131,6 +206,8 @@ show_menu <- function() {
   cat(sprintf("   Records in memory: %d%s\n", nrow(student_records),
               if (unsaved_changes) "  (unsaved changes)" else ""))
   cat("---------------------------------------------------------\n")
+  cat("   1. Add Record\n")
+  cat("   2. View All Records\n")
   cat("   0. Exit\n")
   cat("---------------------------------------------------------\n")
 }
@@ -140,6 +217,8 @@ run_app <- function() {
     show_menu()
     choice <- ask("Enter your choice: ")
     switch(choice,
+      "1" = add_record(),
+      "2" = view_all_records(),
       "0" = {
         if (unsaved_changes && ask_yes_no("You have unsaved changes. Save before exiting?") &&
             !save_records_csv()) {
