@@ -12,11 +12,12 @@ suppressPackageStartupMessages({
 })
 
 # The other modules live next to this file.
-if (!file.exists("stats.R")) {
-  stop("Can't find stats.R. Open StudentAnalytics.Rproj first, ",
+if (!file.exists("stats.R") || !file.exists("plots.R")) {
+  stop("Can't find stats.R / plots.R. Open StudentAnalytics.Rproj first, ",
        "or setwd() to the project folder, then source main.R again.")
 }
 source("stats.R")   # Statistical Summary Module
+source("plots.R")   # Data Visualization Module
 
 options(width = 160)  # keep all 10 columns on one line in the Console
 
@@ -416,6 +417,7 @@ show_menu <- function() {
   cat("   4. Update Grades\n")
   cat("   5. Delete Record\n")
   cat("   6. Summary Statistics\n")
+  cat("   7. Generate Charts (ggplot2)\n")
   cat("   8. Save Records to CSV\n")
   cat("   9. Load Records from CSV\n")
   cat("   0. Exit\n")
@@ -433,6 +435,7 @@ run_app <- function() {
       "4" = update_grades(),
       "5" = delete_record(),
       "6" = show_statistics(student_records),
+      "7" = generate_charts(student_records),
       "8" = save_records_csv(),
       "9" = load_records_csv(),
       "0" = {
