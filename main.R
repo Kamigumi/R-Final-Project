@@ -122,6 +122,203 @@ ask_existing_id <- function() {
 }
 
 # -----------------------------------------------------------------------------
+#  3. SEARCH / FILTER - by Program or Remarks (dplyr::filter)
+# -----------------------------------------------------------------------------
+search_filter_records <- function() {
+  cat("\n--- Search / Filter Records ---\n")
+  if (nrow(student_records) == 0) {
+    cat("  There are no records yet.\n")
+    return(invisible())
+  }
+  cat("  1. Filter by Program\n")
+  cat("  2. Filter by Remarks (Passed / Failed)\n")
+  cat("  3. Search by Name\n")
+  cat("  4. Filter by Year Level\n")
+  choice <- ask("Choose 1 to 4: ")
+
+  if (choice == "1") {
+    programs <- sort(unique(student_records$Program))
+    cat("  Programs on file:", paste(programs, collapse = ", "), "\n")
+    wanted  <- toupper(ask_text("Program to show: "))
+    results <- student_records %>% filter(Program == wanted)
+    cat(sprintf("\n  Students in %s:\n", wanted))
+  } else if (choice == "2") {
+    remark_choice <- ask("Show 1 = Passed, 2 = Failed: ")
+    wanted <- switch(remark_choice, "1" = "Passed", "2" = "Failed", NA)
+    if (is.na(wanted)) {
+      cat("  ! Invalid choice.\n")
+      return(invisible())
+    }
+    results <- student_records %>% filter(Remarks == wanted)
+    cat(sprintf("\n  Students who %s:\n", tolower(wanted)))
+  } else if (choice == "3") {
+    wanted  <- ask_text("Name to find: ")
+    results <- student_records %>%
+      filter(grepl(tolower(wanted), tolower(FullName), fixed = TRUE))
+    cat(sprintf("\n  Students matching \"%s\":\n", wanted))
+  } else if (choice == "4") {
+    wanted  <- ask_number("Year level to show (1-4): ", 1, 4, whole_number = TRUE)
+    results <- student_records %>% filter(YearLevel == wanted)
+    cat(sprintf("\n  Students in year %d:\n", wanted))
+  } else {
+    cat("  ! Invalid choice.\n")
+    return(invisible())
+  }
+  print_records(results)
+}
+
+# -----------------------------------------------------------------------------
+#  4. UPDATE - Update Grades (FinalAverage & Remarks are recalculated)
+# -----------------------------------------------------------------------------
+update_grades <- function() {
+  cat("\n--- Update Grades ---\n")
+  row <- ask_existing_id()
+  if (is.na(row)) return(invisible())
+
+  cat("\n  Current record:\n")
+  print_records(student_records[row, ])
+  cat("  Press Enter to keep the current value.\n")
+
+  current <- student_records[row, ]
+  midterm <- ask_number(sprintf("Midterm grade [%.2f]: ", current$MidtermGrade),
+                        0, 100, current = current$MidtermGrade)
+  final_exam <- ask_number(sprintf("Final exam grade [%.2f]: ", current$FinalExamGrade),
+                           0, 100, current = current$FinalExamGrade)
+  attendance <- ask_number(sprintf("Attendance rate %% [%.2f]: ", current$AttendanceRate),
+                           0, 100, current = current$AttendanceRate)
+
+  final_average <- compute_final_average(midterm, final_exam)
+
+  student_records$MidtermGrade[row]   <<- midterm
+  student_records$FinalExamGrade[row] <<- final_exam
+  student_records$AttendanceRate[row] <<- attendance
+  student_records$FinalAverage[row]   <<- final_average
+  student_records$Remarks[row]        <<- compute_remarks(final_average)
+  unsaved_changes <<- TRUE
+
+  cat(sprintf("\n  Updated. FinalAverage: %.2f -> %.2f | Remarks: %s -> %s\n",
+              current$FinalAverage, final_average,
+              current$Remarks, student_records$Remarks[row]))
+  print_records(student_records[row, ])
+}
+
+# -----------------------------------------------------------------------------
+#  5. DELETE - Delete Record
+# -----------------------------------------------------------------------------
+delete_record <- function() {
+  cat("\n--- Delete Record ---\n")
+  row <- ask_existing_id()
+  if (is.na(row)) return(invisible())
+
+  print_records(student_records[row, ])
+  if (ask_yes_no("Delete this record?")) {
+    deleted_name    <- student_records$FullName[row]
+    student_records <<- student_records[-row, ]
+    unsaved_changes <<- TRUE
+    cat(sprintf("  Deleted the record of %s.\n", deleted_name))
+  } else {
+    cat("  Nothing was deleted.\n")
+  }
+}
+
+# -----------------------------------------------------------------------------
+#  8. SAVE to CSV (write.csv)
+# -----------------------------------------------------------------------------
+# Returns TRUE if the file was written, FALSE if not (e.g. it is open in Excel).
+save_records_csv <- function(file = DATA_FILE) {
+  saved <- tryCatch({
+    suppressWarnings(write.csv(student_records, file, row.names = FALSE))
+    TRUE
+  }, error = function(e) FALSE)
+  if (!saved) {
+    cat(sprintf("  ! Could not write %s. If it is open in Excel, close it and save again.\n", file))
+    return(invisible(FALSE))
+  }
+  unsaved_changes <<- FALSE
+  cat(sprintf("  Saved %d record(s) to %s\n", nrow(student_records),
+              normalizePath(file, winslash = "/")))
+  invisible(TRUE)
+}
+
+# -----------------------------------------------------------------------------
+#  9. LOAD from CSV (read.csv)
+# -----------------------------------------------------------------------------
+# Row numbers of loaded records that break the data rules.
+find_invalid_rows <- function(records) {
+  outside <- function(x, min, max) is.na(x) | x < min | x > max
+  which(is.na(records$StudentId) | duplicated(records$StudentId) |
+        is.na(records$FullName)  | trimws(records$FullName) == "" |
+        is.na(records$Program)   | trimws(records$Program) == "" |
+        outside(records$YearLevel, 1, 4) |
+        outside(records$MidtermGrade, 0, 100) |
+        outside(records$FinalExamGrade, 0, 100) |
+        outside(records$AttendanceRate, 0, 100) |
+        is.na(records$DateRecorded))
+}
+
+load_records_csv <- function() {
+  cat("\n--- Load Records from CSV ---\n")
+  file <- ask(sprintf("CSV file to load [%s]: ", DATA_FILE))
+  if (file == "") file <- DATA_FILE
+
+  if (!file.exists(file)) {
+    cat(sprintf("  ! File not found: %s\n", file))
+    return(invisible())
+  }
+
+  loaded <- tryCatch(read.csv(file, stringsAsFactors = FALSE),
+                     error = function(e) NULL)
+  if (is.null(loaded)) {
+    cat("  ! This file is empty or is not a valid CSV.\n")
+    return(invisible())
+  }
+  required_columns <- names(create_empty_records())
+  missing_columns  <- setdiff(required_columns, names(loaded))
+  if (length(missing_columns) > 0) {
+    cat("  ! This file is missing column(s):",
+        paste(missing_columns, collapse = ", "), "\n")
+    return(invisible())
+  }
+
+  # Restore the correct R data types after reading the CSV
+  loaded <- loaded[, required_columns]
+  loaded$StudentId      <- suppressWarnings(as.integer(loaded$StudentId))
+  loaded$FullName       <- as.character(loaded$FullName)
+  loaded$Program        <- toupper(as.character(loaded$Program))
+  loaded$YearLevel      <- suppressWarnings(as.integer(loaded$YearLevel))
+  loaded$MidtermGrade   <- suppressWarnings(as.numeric(loaded$MidtermGrade))
+  loaded$FinalExamGrade <- suppressWarnings(as.numeric(loaded$FinalExamGrade))
+  loaded$AttendanceRate <- suppressWarnings(as.numeric(loaded$AttendanceRate))
+  # Always recompute, so the file can't hold a wrong average or remark
+  loaded$FinalAverage   <- compute_final_average(loaded$MidtermGrade,
+                                                 loaded$FinalExamGrade)
+  loaded$Remarks        <- compute_remarks(loaded$FinalAverage)
+  loaded$DateRecorded   <- as.Date(as.character(loaded$DateRecorded), format = "%Y-%m-%d")
+
+  invalid_rows <- find_invalid_rows(loaded)
+  if (length(invalid_rows) > 0) {
+    cat("  ! Nothing was loaded. Fix these record(s) in the file (1 = first student):",
+        paste(invalid_rows, collapse = ", "), "\n")
+    cat("    Look for blank or out-of-range values, repeated IDs, or dates not written as YYYY-MM-DD.\n")
+    return(invisible())
+  }
+
+  if (nrow(student_records) > 0 &&
+      !ask_yes_no("This replaces the records currently in memory. Continue?")) {
+    cat("  Load cancelled.\n")
+    return(invisible())
+  }
+
+  student_records <<- loaded
+  next_student_id <<- if (nrow(loaded) == 0) FIRST_STUDENT_ID else
+    max(FIRST_STUDENT_ID, max(loaded$StudentId) + 1L)
+  unsaved_changes <<- FALSE
+
+  cat(sprintf("  Loaded %d record(s) from %s. Next Student ID: %d\n",
+              nrow(loaded), file, next_student_id))
+}
+
+# -----------------------------------------------------------------------------
 #  Main menu
 # -----------------------------------------------------------------------------
 show_menu <- function() {
@@ -131,6 +328,11 @@ show_menu <- function() {
   cat(sprintf("   Records in memory: %d%s\n", nrow(student_records),
               if (unsaved_changes) "  (unsaved changes)" else ""))
   cat("---------------------------------------------------------\n")
+  cat("   3. Search / Filter Records\n")
+  cat("   4. Update Grades\n")
+  cat("   5. Delete Record\n")
+  cat("   8. Save Records to CSV\n")
+  cat("   9. Load Records from CSV\n")
   cat("   0. Exit\n")
   cat("---------------------------------------------------------\n")
 }
@@ -140,6 +342,11 @@ run_app <- function() {
     show_menu()
     choice <- ask("Enter your choice: ")
     switch(choice,
+      "3" = search_filter_records(),
+      "4" = update_grades(),
+      "5" = delete_record(),
+      "8" = save_records_csv(),
+      "9" = load_records_csv(),
       "0" = {
         if (unsaved_changes && ask_yes_no("You have unsaved changes. Save before exiting?") &&
             !save_records_csv()) {
