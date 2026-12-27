@@ -11,6 +11,13 @@ suppressPackageStartupMessages({
   library(ggplot2)  # charts
 })
 
+# The other modules live next to this file.
+if (!file.exists("stats.R")) {
+  stop("Can't find stats.R. Open StudentAnalytics.Rproj first, ",
+       "or setwd() to the project folder, then source main.R again.")
+}
+source("stats.R")   # Statistical Summary Module
+
 options(width = 160)  # keep all 10 columns on one line in the Console
 
 # -----------------------------------------------------------------------------
@@ -131,6 +138,7 @@ show_menu <- function() {
   cat(sprintf("   Records in memory: %d%s\n", nrow(student_records),
               if (unsaved_changes) "  (unsaved changes)" else ""))
   cat("---------------------------------------------------------\n")
+  cat("   6. Summary Statistics\n")
   cat("   0. Exit\n")
   cat("---------------------------------------------------------\n")
 }
@@ -140,6 +148,7 @@ run_app <- function() {
     show_menu()
     choice <- ask("Enter your choice: ")
     switch(choice,
+      "6" = show_statistics(student_records),
       "0" = {
         if (unsaved_changes && ask_yes_no("You have unsaved changes. Save before exiting?") &&
             !save_records_csv()) {
