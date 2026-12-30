@@ -66,12 +66,6 @@ quickly, choose **9** and type `data/sample_students.csv`.
 | (c) Live demo | 2–3 min | 1 Add (try an invalid grade to show validation) → 2 View → 9 Load sample → 3 Filter by Program and by Remarks → 4 Update a failing student so they pass → 5 Delete → 8 Save, then open `student_records.csv` → 6 Stats |
 | (d) Charts & insights | 1–2 min | 7 Generate Charts. The console prints the correlation; with the sample data r ≈ 0.92, so higher attendance goes with higher final averages |
 
-If you're a group, one way to split the modules:
-
-- **Member 1:** data model + Add/View
-- **Member 2:** Search/Update/Delete + CSV
-- **Member 3:** `stats.R`
-- **Member 4:** `plots.R`
 
 ## Branches
 
